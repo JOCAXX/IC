@@ -1,0 +1,19 @@
+Você pode usar vários sites para criar gráficos de funções matemáticas. Aqui estão algumas opções:  
+
+1. **Desmos** ([https://www.desmos.com/calculator](https://www.desmos.com/calculator))  
+   - Simples e fácil de usar. Basta inserir a equação e ele gera o gráfico automaticamente.  
+   - No seu caso, insira:  
+     ```
+     y = exp(1 - 1/x^2) - 1
+     ```
+
+2. **GeoGebra** ([https://www.geogebra.org/graphing](https://www.geogebra.org/graphing))  
+   - Permite gráficos interativos e análises mais detalhadas.  
+
+3. **Wolfram Alpha** ([https://www.wolframalpha.com](https://www.wolframalpha.com))  
+   - Para cálculos mais avançados e análise simbólica. Basta digitar:  
+     ```
+     plot y = exp(1 - 1/x^2) - 1
+     ```
+
+Se quiser, também posso gerar um gráfico para você aqui mesmo. Quer que eu faça isso? ??
