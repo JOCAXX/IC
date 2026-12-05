@@ -37,6 +37,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #msg { padding: 30px; text-align: center; color: #666; }
+  #msg button { margin-left: 8px; padding: 6px 12px; border-radius: 6px; border: 1px solid #1f3864; background: #1f3864; color: #fff; cursor: pointer; }
 
   /* Visualizador ampliado */
   #lb {
@@ -65,7 +66,7 @@
 <header>
   <h1>Fotos dos Filhos</h1>
   <div id="info">Carregando…</div>
-  <input id="busca" type="search" placeholder="Filtrar pelo nome…">
+  <input id="busca" type="search" placeholder="Filtrar pelo nome…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="filtro_fotos_nao_preencher">
 </header>
 
 <div id="galeria"></div>
@@ -126,8 +127,17 @@ async function carregar() {
 function mostrar(lista) {
   visiveis = lista;
   galeria.innerHTML = "";
-  info.textContent = lista.length + (lista.length === 1 ? " foto" : " fotos");
-  msg.textContent = lista.length ? "" : "Nenhuma foto encontrada.";
+  const filtro = document.getElementById("busca").value.trim();
+  info.textContent = lista.length + (lista.length === 1 ? " foto" : " fotos") +
+                     (filtro ? " (de " + fotos.length + ")" : "");
+  if (lista.length) { msg.textContent = ""; }
+  else if (filtro) {
+    msg.innerHTML = 'Nenhuma foto com o nome "<b></b>". <button id="limpar">Mostrar todas</button>';
+    msg.querySelector("b").textContent = filtro;
+    document.getElementById("limpar").onclick = () => {
+      document.getElementById("busca").value = ""; mostrar(fotos);
+    };
+  } else { msg.textContent = "Nenhuma foto encontrada."; }
   lista.forEach((nome, i) => {
     const div = document.createElement("div");
     div.className = "item";
@@ -165,6 +175,9 @@ document.getElementById("busca").oninput = e => {
   mostrar(fotos.filter(n => n.toLowerCase().includes(t)));
 };
 
+// Alguns celulares preenchem o campo de busca sozinhos: começa sempre vazio
+window.addEventListener("pageshow", () => { document.getElementById("busca").value = ""; });
+document.getElementById("busca").value = "";
 carregar();
 </script>
 </body>
