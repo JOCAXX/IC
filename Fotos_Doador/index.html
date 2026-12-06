@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fotos do Doador – Galeria</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: Arial, Helvetica, sans-serif;
+    background: #f4f4f6; color: #222;
+  }
+  header {
+    padding: 18px 24px; background: #1f3864; color: #fff;
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 22px; }
+  #info { font-size: 14px; opacity: .85; }
+  #busca {
+    margin-left: auto; padding: 7px 10px; border-radius: 6px;
+    border: none; font-size: 14px; width: 220px;
+  }
+  #galeria {
+    display: grid; gap: 12px; padding: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .item {
+    background: #fff; border-radius: 8px; overflow: hidden; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,.15); transition: transform .15s, box-shadow .15s;
+  }
+  .item:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+  .item img {
+    width: 100%; height: 150px; object-fit: cover; display: block; background: #ddd;
+  }
+  .item span {
+    display: block; padding: 6px 8px; font-size: 12px; color: #555;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #msg { padding: 30px; text-align: center; color: #666; }
+  #msg button { margin-left: 8px; padding: 6px 12px; border-radius: 6px; border: 1px solid #1f3864; background: #1f3864; color: #fff; cursor: pointer; }
+
+  /* Visualizador ampliado */
+  #lb {
+    position: fixed; inset: 0; background: rgba(0,0,0,.92);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+  }
+  #lb.aberto { display: flex; }
+  #lb img { max-width: 92vw; max-height: 86vh; box-shadow: 0 0 30px #000; }
+  #lb .legenda {
+    position: absolute; bottom: 14px; left: 0; right: 0; text-align: center;
+    color: #ddd; font-size: 14px;
+  }
+  #lb .legenda a { color: #9cc3ff; margin-left: 10px; }
+  .btn {
+    position: absolute; background: rgba(255,255,255,.12); color: #fff; border: none;
+    font-size: 34px; width: 56px; height: 56px; border-radius: 50%; cursor: pointer;
+  }
+  .btn:hover { background: rgba(255,255,255,.28); }
+  #fechar { top: 14px; right: 18px; font-size: 28px; }
+  #ant { left: 18px; top: 50%; transform: translateY(-50%); }
+  #prox { right: 18px; top: 50%; transform: translateY(-50%); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fotos do Doador</h1>
+  <div id="info">Carregando…</div>
+  <input id="busca" type="search" placeholder="Filtrar pelo nome…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="filtro_fotos_nao_preencher">
+</header>
+
+<div id="galeria"></div>
+<div id="msg"></div>
+
+<div id="lb">
+  <button class="btn" id="fechar" title="Fechar (Esc)">✕</button>
+  <button class="btn" id="ant" title="Anterior (←)">‹</button>
+  <img id="lbimg" alt="">
+  <button class="btn" id="prox" title="Próxima (→)">›</button>
+  <div class="legenda"><span id="lbnome"></span><a id="lblink" target="_blank">abrir original</a></div>
+</div>
+
+<script>
+/* ===================== CONFIGURAÇÃO ===================== */
+const USUARIO = "jocaxx";   // dono do repositório no GitHub
+const REPO    = "IC";       // nome do repositório
+/* A pasta é descoberta pelo endereço da própria página, então este
+   index.html funciona em qualquer pasta do site sem precisar ser editado.
+   "Fotos_Doador" só é usado se a página for aberta fora do GitHub Pages. */
+const PASTA = (() => {
+  if (!location.hostname.endsWith(".github.io")) return "Fotos_Doador";
+  const partes = decodeURIComponent(location.pathname).split("/").filter(p => p);
+  if (partes.length && partes[partes.length - 1].includes(".")) partes.pop(); // tira "index.html"
+  partes.shift();                                                            // tira o nome do repositório
+  return partes.join("/");
+})();
+
+/* Lista manual (opcional). Se o GitHub não responder (repositório
+   privado ou limite de acessos), a página usa esta lista.
+   Exemplo: const LISTA_MANUAL = ["foto1.jpg", "foto2.png"];        */
+const LISTA_MANUAL = [];
+/* ======================================================== */
+
+const EXT = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
+let fotos = [], visiveis = [], atual = 0;
+
+const galeria = document.getElementById("galeria");
+const info = document.getElementById("info");
+const msg = document.getElementById("msg");
+const lb = document.getElementById("lb");
+const lbimg = document.getElementById("lbimg");
+const lbnome = document.getElementById("lbnome");
+const lblink = document.getElementById("lblink");
+
+async function carregar() {
+  let nomes = [];
+  try {
+    const r = await fetch(`https://api.github.com/repos/${USUARIO}/${REPO}/contents/${PASTA}`);
+    if (!r.ok) throw new Error("GitHub respondeu " + r.status);
+    const dados = await r.json();
+    nomes = dados.filter(f => f.type === "file").map(f => f.name);
+  } catch (e) {
+    nomes = LISTA_MANUAL.slice();
+    if (!nomes.length) {
+      info.textContent = "";
+      msg.innerHTML = "Não consegui obter a lista de fotos do GitHub (" + e.message +
+        ").<br>Se o repositório for privado, preencha LISTA_MANUAL dentro deste arquivo.";
+      return;
+    }
+  }
+  fotos = nomes.filter(n => EXT.test(n))
+               .sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+  mostrar(fotos);
+}
+
+function mostrar(lista) {
+  visiveis = lista;
+  galeria.innerHTML = "";
+  const filtro = document.getElementById("busca").value.trim();
+  info.textContent = lista.length + (lista.length === 1 ? " foto" : " fotos") +
+                     (filtro ? " (de " + fotos.length + ")" : "");
+  if (lista.length) { msg.textContent = ""; }
+  else if (filtro) {
+    msg.innerHTML = 'Nenhuma foto com o nome "<b></b>". <button id="limpar">Mostrar todas</button>';
+    msg.querySelector("b").textContent = filtro;
+    document.getElementById("limpar").onclick = () => {
+      document.getElementById("busca").value = ""; mostrar(fotos);
+    };
+  } else { msg.textContent = "Nenhuma foto encontrada."; }
+  lista.forEach((nome, i) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.title = nome;
+    div.innerHTML = `<img loading="lazy" alt=""><span></span>`;
+    div.querySelector("img").src = encodeURIComponent(nome);
+    div.querySelector("span").textContent = nome;
+    div.onclick = () => abrir(i);
+    galeria.appendChild(div);
+  });
+}
+
+function abrir(i) {
+  atual = (i + visiveis.length) % visiveis.length;
+  const nome = visiveis[atual];
+  lbimg.src = encodeURIComponent(nome);
+  lbnome.textContent = `${nome}  (${atual + 1} de ${visiveis.length})`;
+  lblink.href = encodeURIComponent(nome);
+  lb.classList.add("aberto");
+}
+function fechar() { lb.classList.remove("aberto"); lbimg.src = ""; }
+
+document.getElementById("fechar").onclick = fechar;
+document.getElementById("ant").onclick = e => { e.stopPropagation(); abrir(atual - 1); };
+document.getElementById("prox").onclick = e => { e.stopPropagation(); abrir(atual + 1); };
+lb.onclick = e => { if (e.target === lb) fechar(); };
+document.addEventListener("keydown", e => {
+  if (!lb.classList.contains("aberto")) return;
+  if (e.key === "Escape") fechar();
+  if (e.key === "ArrowLeft") abrir(atual - 1);
+  if (e.key === "ArrowRight") abrir(atual + 1);
+});
+document.getElementById("busca").oninput = e => {
+  const t = e.target.value.toLowerCase();
+  mostrar(fotos.filter(n => n.toLowerCase().includes(t)));
+};
+
+// Alguns celulares preenchem o campo de busca sozinhos: começa sempre vazio
+window.addEventListener("pageshow", () => { document.getElementById("busca").value = ""; });
+document.getElementById("busca").value = "";
+carregar();
+</script>
+</body>
+</html>

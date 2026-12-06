@@ -3,17 +3,149 @@
 <head>
   <meta charset="UTF-8">
   <title>Inseminação Caseira</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    #caminho { margin: 16px 0 8px; font-size: 15px; }
+    #caminho a { color: #0645ad; text-decoration: none; }
+    #pastas a, #arquivos a { display: block; margin: 4px 0; color: #0645ad; text-decoration: none; }
+    #pastas a:hover, #arquivos a:hover { text-decoration: underline; }
+    #galeria img { width: 200px; margin: 6px; cursor: pointer; vertical-align: top; }
+    .aviso { color: #a00; }
+  </style>
 </head>
 <body>
 
-<h2>Informações sobre IC com Jocax </h2>  
+<h2>Informações sobre IC com Jocax </h2>
 
-<iframe 
+<iframe
   src="IC3B.pdf"
   width="100%"
   height="600px"
   style="border:none;">
 </iframe>
+
+<h3>Conteúdo da pasta</h3>
+<div id="caminho"></div>
+<div id="pastas"></div>
+<div id="arquivos"></div>
+<div id="galeria"></div>
+
+<script>
+// Valores usados quando a página é aberta fora do GitHub Pages (ex.: direto do disco)
+const USUARIO_PADRAO = "jocaxx";
+const REPO_PADRAO = "IC";
+
+// Descobre usuário, repositório e pasta a partir do endereço da própria página
+// Ex.: https://jocaxx.github.io/IC/index.html -> usuário "jocaxx", repo "IC", pasta ""
+function detectarLocal() {
+  const host = location.hostname;
+  let usuario = USUARIO_PADRAO, repo = REPO_PADRAO, pasta = "";
+
+  if (host.endsWith(".github.io")) {
+    usuario = host.replace(".github.io", "");
+    const partes = decodeURIComponent(location.pathname).split("/").filter(p => p);
+    // Remove o nome do arquivo (index.html etc.), se houver
+    if (partes.length && partes[partes.length - 1].includes(".")) partes.pop();
+    if (host.toLowerCase() === (usuario + ".github.io").toLowerCase() && partes.length) {
+      repo = partes.shift();       // site de projeto: primeiro segmento é o repositório
+    }
+    pasta = partes.join("/");      // pasta onde o index.html está
+  }
+  return { usuario, repo, pasta };
+}
+
+const LOCAL = detectarLocal();
+
+const IMAGENS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+const IGNORAR = n => n.startsWith(".") || n.startsWith("~");
+
+// Subpasta escolhida pelo usuário fica no "#" do endereço (ex.: index.html#Fotos_Doador)
+function pastaAtual() {
+  const sub = decodeURIComponent(location.hash.slice(1));
+  return [LOCAL.pasta, sub].filter(p => p).join("/");
+}
+
+function mostrarCaminho(sub) {
+  const div = document.getElementById("caminho");
+  div.innerHTML = "";
+  const raiz = document.createElement("a");
+  raiz.href = "#";
+  raiz.textContent = LOCAL.repo + (LOCAL.pasta ? "/" + LOCAL.pasta : "");
+  div.appendChild(raiz);
+
+  let acumulado = "";
+  sub.split("/").filter(p => p).forEach(p => {
+    acumulado += (acumulado ? "/" : "") + p;
+    div.appendChild(document.createTextNode(" / "));
+    const a = document.createElement("a");
+    a.href = "#" + encodeURIComponent(acumulado).replace(/%2F/g, "/");
+    a.textContent = p;
+    div.appendChild(a);
+  });
+}
+
+function carregar() {
+  const sub = decodeURIComponent(location.hash.slice(1));
+  const pasta = pastaAtual();
+  mostrarCaminho(sub);
+
+  const pastasDiv = document.getElementById("pastas");
+  const arquivosDiv = document.getElementById("arquivos");
+  const galeria = document.getElementById("galeria");
+  pastasDiv.innerHTML = arquivosDiv.innerHTML = galeria.innerHTML = "Carregando...";
+
+  const url = `https://api.github.com/repos/${LOCAL.usuario}/${LOCAL.repo}/contents/${pasta}`;
+
+  fetch(url)
+    .then(r => r.json())
+    .then(itens => {
+      pastasDiv.innerHTML = arquivosDiv.innerHTML = galeria.innerHTML = "";
+
+      if (!Array.isArray(itens)) {
+        arquivosDiv.innerHTML = '<p class="aviso">Não foi possível ler a pasta: ' +
+          (itens.message || "erro desconhecido") + "</p>";
+        return;
+      }
+
+      itens.sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
+
+      itens.forEach(f => {
+        if (IGNORAR(f.name)) return;
+        const nome = f.name.toLowerCase();
+
+        if (f.type === "dir") {
+          const a = document.createElement("a");
+          const destino = [sub, f.name].filter(p => p).join("/");
+          a.href = "#" + encodeURIComponent(destino).replace(/%2F/g, "/");
+          a.textContent = "📁 " + f.name;
+          pastasDiv.appendChild(a);
+        } else if (IMAGENS.some(ext => nome.endsWith(ext))) {
+          const img = document.createElement("img");
+          img.src = f.download_url;
+          img.alt = f.name;
+          img.title = f.name;
+          img.onclick = () => window.open(f.download_url, "_blank");
+          galeria.appendChild(img);
+        } else if (f.type === "file") {
+          const a = document.createElement("a");
+          // Arquivos abrem pelo próprio site (PDF e HTML são exibidos no navegador)
+          a.href = f.path.split("/").slice(LOCAL.pasta ? LOCAL.pasta.split("/").length : 0)
+                         .map(encodeURIComponent).join("/");
+          a.textContent = "📄 " + f.name;
+          a.target = "_blank";
+          arquivosDiv.appendChild(a);
+        }
+      });
+    })
+    .catch(e => {
+      pastasDiv.innerHTML = galeria.innerHTML = "";
+      arquivosDiv.innerHTML = '<p class="aviso">Erro ao acessar o GitHub: ' + e + "</p>";
+    });
+}
+
+window.addEventListener("hashchange", carregar);
+carregar();
+</script>
 
 </body>
 </html>
